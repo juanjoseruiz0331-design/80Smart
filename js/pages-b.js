@@ -269,7 +269,7 @@
           <div class="card"><div class="search">${S.icon('scan')}<input class="input scan" id="scan" placeholder="Escanee el código de barras o busque (F2)…" autocomplete="off" aria-label="Escanear o buscar producto"></div>
             <div class="small muted" style="margin-top:6px">El lector debe estar en modo teclado (envía el código y Enter). Escanear de nuevo suma una unidad.</div></div>
           <div class="card flush">${lines.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Producto</th><th class="num">Precio</th><th class="center">Cantidad</th><th class="num">Descuento</th><th class="num">Total</th><th></th></tr></thead><tbody>
-            ${lines.map((l, i) => `<tr><td><b>${esc(l.p.name)}</b><div class="small muted">${esc(l.p.sku)} · exist. ${S.qty(l.p, S.getStock(l.p.id, pos.bid))}</div></td><td class="num">${S.money(l.p.price)}${l.p.unit !== 'und' ? '/' + l.p.unit : ''}</td>
+            ${lines.map((l, i) => `<tr${pos.flash === l.pid ? ' class="just-added"' : ''}><td><b>${esc(l.p.name)}</b><div class="small muted">${esc(l.p.sku)} · exist. ${S.qty(l.p, S.getStock(l.p.id, pos.bid))}</div></td><td class="num">${S.money(l.p.price)}${l.p.unit !== 'und' ? '/' + l.p.unit : ''}</td>
               <td class="center"><span class="qty"><button class="btn sm icon" data-dec="${i}" aria-label="Menos">−</button><input class="input sm" type="number" min="0" step="${l.p.unit === 'und' ? 1 : 0.005}" value="${l.qty}" data-qty="${i}" aria-label="Cantidad"><button class="btn sm icon" data-inc="${i}" aria-label="Más">+</button></span></td>
               <td class="num"><input class="input sm right" style="width:96px" type="number" min="0" step="100" value="${l.discount || ''}" placeholder="0" data-disc="${i}" aria-label="Descuento"></td>
               <td class="num"><b>${S.money(l.total)}</b></td><td><button class="btn ghost sm icon" data-rm="${i}" aria-label="Quitar">${S.icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
@@ -281,7 +281,7 @@
               : `<div class="row"><input class="input sm grow" id="custq" placeholder="Documento o nombre" aria-label="Buscar cliente"><button class="btn sm" id="custbtn">Buscar</button>${S.can('customers.create') ? `<button class="btn sm" id="custnew" title="Registrar cliente">${S.icon('plus')}</button>` : ''}</div><div id="custres"></div>`}</div>
           <div class="card stack" style="gap:10px">
             <dl class="dl"><dt>Subtotal sin IVA</dt><dd class="right tnum">${S.money(base)}</dd><dt>IVA</dt><dd class="right tnum">${S.money(total - base)}</dd>${disc ? `<dt>Descuentos</dt><dd class="right tnum">−${S.money(disc)}</dd>` : ''}</dl>
-            <div class="row between"><span class="muted">Total</span><span class="pos-total">${S.money(total)}</span></div>
+            <div class="row between"><span class="muted">Total</span><span class="pos-total${pos.flash ? ' bump' : ''}">${S.money(total)}</span></div>
             <div class="pay-grid" role="radiogroup" aria-label="Medio de pago">${Object.entries(S.PAYMENTS).map(([k, l]) => `<button class="btn ${pos.payment === k ? 'active' : ''}" data-pay="${k}" role="radio" aria-checked="${pos.payment === k}">${l}</button>`).join('')}</div>
             ${pos.payment === 'CASH' ? `<label class="field"><span>Efectivo recibido</span><input class="input" id="recv" type="number" min="0" step="50" value="${esc(pos.received)}"></label>
               <div class="row wrap">${[['exact', 'Exacto'], [10000], [20000], [50000], [100000]].map(([v, l]) => `<button class="btn sm" data-bill="${v}">${l || S.money(v)}</button>`).join('')}</div>
@@ -290,6 +290,7 @@
             <button class="btn primary" id="charge" style="height:48px;font-size:16px" ${lines.length ? '' : 'disabled'}>Cobrar ${S.money(total)} <kbd style="background:transparent;color:inherit">F9</kbd></button>
             <button class="btn ghost sm" id="clear" ${lines.length ? '' : 'disabled'}>Nueva venta (Esc)</button>
           </div></div></div>`;
+      pos.flash = null;
       const scan = el.querySelector('#scan');
       const addP = (p) => {
         const l = pos.cart.find((x) => x.pid === p.id);
@@ -300,6 +301,7 @@
         }
         if (l) l.qty = S.r3(l.qty + inc);
         else pos.cart.push({ pid: p.id, qty: inc, discount: 0 });
+        pos.flash = p.id;
         S.refresh();
         setTimeout(() => document.getElementById('scan') && document.getElementById('scan').focus(), 0);
       };

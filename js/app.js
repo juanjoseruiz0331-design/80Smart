@@ -18,7 +18,7 @@
     document.documentElement.setAttribute('data-theme', t);
     S.lsSetRaw(THEME, t);
   };
-  S.applyTheme(S.lsRaw(THEME) || 'dark');
+  S.applyTheme(S.lsRaw(THEME) || 'light');
 
   // ---------- Hash y parámetros (los filtros quedan en la dirección) ----------
   S.parseHash = () => {
@@ -166,27 +166,18 @@
 
   function authShell(inner) {
     const heroPane = `<section class="auth-hero">
-      <div class="row between">
-        <div class="brand" style="padding:0"><div class="logo"><img src="img/logo-la80.png" alt="80 SMART"></div><div><b>80 SMART</b><span>Uso interno · Multi-Sede</span></div></div>
-        <span class="badge primary">Multi-Sede</span>
-      </div>
-      <div class="stack" style="gap:16px;text-align:center;margin:auto 0;align-items:center">
-        <h1>¡HOLA, BIENVENIDO!</h1>
-        <p style="max-width:340px;color:rgba(255,255,255,0.82)">Plataforma operativa exclusiva de 80 SMART para inventario FEFO, punto de venta, compras, cajas y auditoría en nuestras 5 sedes.</p>
-        <span class="small muted">El alta de usuarios se gestiona internamente por el administrador.</span>
-      </div>
-      <div class="row between small" style="color:rgba(255,255,255,0.65);border-top:1px solid rgba(255,255,255,0.14);padding-top:12px">
-        <span>Uso exclusivo 80 SMART</span>
-        <a href="index.html" style="color:#6ee7b7">Centro de operaciones →</a>
+      <div class="brand"><div class="logo"><img src="img/logo-la80.png" alt="Supermercados La 80"></div><div><b>80 SMART</b><span>Supermercados La 80</span></div></div>
+      <div class="stack" style="gap:12px;max-width:340px">
+        <h2>Caja, bodega y compras de las cinco sedes.</h2>
+        <p>Su usuario lo crea el administrador de la empresa. Si no tiene uno, pídaselo a su jefe de sede.</p>
       </div>
     </section>`;
 
     const formPane = `<section class="auth-form"><div class="box panel-stagger">${inner}</div></section>`;
 
     document.getElementById('app').innerHTML = `<div class="auth">
-      <div style="width:100%;max-width:980px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <a class="btn sm" href="index.html">← Centro de operaciones</a>
-        <span class="small muted">80 SMART · Acceso Interno</span>
+      <div class="row between">
+        <a class="btn sm ghost" href="index.html">${S.icon('store')}Volver al portal</a>
       </div>
       <div class="auth-card" id="authCard">
         ${formPane + heroPane}
@@ -196,7 +187,7 @@
 
   function renderLogin(msg) {
     authShell(`<div class="stack" style="gap:18px">
-      <div><span class="badge primary" style="margin-bottom:8px">Acceso exclusivo 80 SMART</span><h1>Iniciar sesión</h1><p class="muted" style="margin-top:4px">Ingrese con su usuario y contraseña asignados.</p></div>
+      <div><h1>Ingresar</h1><p class="muted" style="margin-top:6px">Use el correo y la contraseña que le asignaron.</p></div>
       ${msg ? `<div class="banner info">${S.icon('info')}<span>${esc(msg)}</span></div>` : ''}
       ${!S.storageOk ? `<div class="banner warn">${S.icon('alert')}<span>Este navegador bloquea el almacenamiento local: los datos se perderán al cerrar la pestaña.</span></div>` : ''}
       <form class="stack" id="login" novalidate style="gap:16px">
@@ -224,6 +215,8 @@
         renderShell();
       } catch (ex) {
         S.showErr(err, ex);
+        const card = document.getElementById('authCard');
+        if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
         btn.disabled = false;
         btn.textContent = 'Ingresar';
       }
@@ -540,6 +533,7 @@
       const demo = S.db.company.isDemo ? `<div class="banner info">${S.icon('info')}<span><b>Empresa de demostración:</b> todos los datos son ficticios y se guardan solo en este navegador.</span></div>` : '';
       el.innerHTML = demo + '<div id="page"></div>';
       r.render(el.querySelector('#page'), params);
+      S.countUp(el);
     } catch (e) {
       console.error(e);
       el.innerHTML = `<div class="card"><h2>No se pudo mostrar esta página</h2><p class="muted" style="margin-top:6px">${esc(e.message)}</p></div>`;
@@ -547,7 +541,13 @@
   };
   S.refresh = () => {
     const y = window.scrollY;
-    S.renderPage();
+    // Al refrescar tras una acción no se repiten las animaciones de entrada.
+    S._quiet = true;
+    document.documentElement.classList.add('quiet');
+    try { S.renderPage(); } finally {
+      S._quiet = false;
+      requestAnimationFrame(() => document.documentElement.classList.remove('quiet'));
+    }
     window.scrollTo(0, y);
   };
   S.pageHead = (title, sub, actions = '') => `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row wrap">${actions}</div></div>`;

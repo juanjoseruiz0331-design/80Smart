@@ -75,38 +75,36 @@
       const activeTotal = Math.max(1, S.db.products.filter((p) => p.active).length);
       const availPct = Math.round((available / activeTotal) * 100);
       const marginPct = Math.round((cur.margin || 0) * 100);
-      const kpi = (label, icon, value, sub, href, tone = '') => `<${href ? `a href="${href}"` : 'div'} class="card kpi ${tone}"><span class="label">${S.icon(icon)}${label}</span><span class="value">${value}</span>${sub}</${href ? 'a' : 'div'}>`;
+      const kpi = (label, icon, value, sub, href, tone = '') => `<${href ? `a href="${href}"` : 'div'} class="card kpi ${tone}"><span class="label">${S.icon(icon)}${label}</span><span class="value" data-count>${value}</span>${sub}</${href ? 'a' : 'div'}>`;
 
       const calHtml = S.calendarCardHtml([
-        { title: `Ventas hoy: ${S.money(today.total)}`, detail: `${S.num(today.count)} transacciones registradas`, tag: 'Hoy', tone: 'coral' },
+        { title: `Ventas de hoy: ${S.money(today.total)}`, detail: `${S.num(today.count)} tiquetes registrados`, tag: 'Hoy', tone: 'coral' },
         { title: `Disponibilidad de catálogo`, detail: `${S.num(available)} de ${S.num(activeTotal)} productos con stock`, tag: `${availPct}%`, tone: 'ok' },
         { title: `Alertas de inventario`, detail: `${S.num(critical)} críticos · ${S.num(soon)} lotes por vencer`, tag: 'FEFO', tone: critical || soon ? 'warn' : 'ok' },
-        { title: `Operaciones en curso`, detail: `${S.num(pendPO)} compras · ${S.num(pendIO)} órdenes internas`, tag: 'Activas', tone: 'ok' },
+        { title: `Operaciones en curso`, detail: `${S.num(pendPO)} compras · ${S.num(pendIO)} órdenes internas`, tag: 'En curso', tone: 'ok' },
       ]);
 
-      el.innerHTML = `${S.pageHead(`Hola, ${(S.user.name || '').split(' ')[0]} · Centro de operaciones`, `${bids.length > 1 ? 'Todas sus sucursales' : esc(S.branchName(bids[0]))} · ${S.fdate(from)} – ${S.fdate(to)}`, rc.html)}
+      el.innerHTML = `${S.pageHead(`Hola, ${(S.user.name || '').split(' ')[0]}`, `${bids.length > 1 ? 'Todas sus sucursales' : esc(S.branchName(bids[0]))} · ${S.fdate(from)} – ${S.fdate(to)}`, rc.html)}
         <div class="exec-hero-grid">
-          <div class="card emerald stack" style="justify-content:space-between;padding:22px">
-            <div class="row between wrap" style="gap:18px;align-items:center">
-              <div style="flex:1;min-width:240px">
-                <span class="badge" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.28);color:#fff">Resumen ejecutivo · 80 SMART</span>
-                <h2 style="font-size:28px;font-weight:800;margin-top:10px">${S.money(cur.total)} en el periodo</h2>
-                <p style="margin-top:4px;opacity:0.9">Ganancia bruta estimada ${S.money(cur.profit)} con ${S.num(cur.count)} transacciones completadas.</p>
-                <div class="exec-mini-pills">
-                  <div class="exec-mini-pill"><span>Tickets hoy</span><b>${S.num(today.count)}</b></div>
-                  <div class="exec-mini-pill"><span>Ticket prom.</span><b>${S.money(cur.ticket)}</b></div>
-                  <div class="exec-mini-pill"><span>Disponibles</span><b>${availPct}%</b></div>
-                </div>
-              </div>
-              <div style="padding:14px;border-radius:18px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.22);text-align:center">
-                ${S.gaugeHtml(marginPct, marginPct + '%', 'Margen bruto')}
+          <div class="card exec-tag">
+            <div style="min-width:0">
+              <h2>Ventas del periodo</h2>
+              <div class="price-tag"><b data-count>${S.money(cur.total)}</b><small>${S.num(cur.count)} ventas completadas</small></div>
+              <p class="lead">Ganancia bruta estimada de <b class="tnum">${S.money(cur.profit)}</b>, después de IVA y costo.</p>
+              <div class="exec-mini-pills">
+                <div class="exec-mini-pill"><span>Tiquetes de hoy</span><b data-count>${S.num(today.count)}</b></div>
+                <div class="exec-mini-pill"><span>Tiquete promedio</span><b data-count>${S.money(cur.ticket)}</b></div>
+                <div class="exec-mini-pill"><span>Catálogo con existencias</span><b data-count>${availPct}%</b></div>
               </div>
             </div>
-            <div class="row wrap" style="border-top:1px solid rgba(255,255,255,0.22);padding-top:14px;margin-top:8px">
-              ${S.can('sales.pos') ? `<a class="btn sm" style="background:#fff;color:#047857;border-color:#fff;font-weight:700" href="#/pos">${S.icon('cart')}Punto de venta</a>` : ''}
-              <a class="btn sm" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.35)" href="#/incomes">${S.icon('income')}Ingresos</a>
-              <a class="btn sm" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.35)" href="#/cash-registers">${S.icon('cashregister')}Ventas y cajas</a>
-              ${S.can('inventory.view') ? `<a class="btn sm" style="background:rgba(0,0,0,0.24);color:#fff;border-color:rgba(255,255,255,0.25)" href="#/inventory">${S.icon('layers')}Inventario</a>` : ''}
+            <div class="gauge-box">
+              ${S.gaugeHtml(marginPct, marginPct + '%', 'margen bruto')}
+            </div>
+            <div class="actions">
+              ${S.can('sales.pos') ? `<a class="btn sm coral" href="#/pos">${S.icon('cart')}Abrir punto de venta</a>` : ''}
+              <a class="btn sm" href="#/incomes">${S.icon('income')}Ingresos</a>
+              <a class="btn sm" href="#/cash-registers">${S.icon('cashregister')}Ventas y cajas</a>
+              ${S.can('inventory.view') ? `<a class="btn sm" href="#/inventory">${S.icon('layers')}Inventario</a>` : ''}
             </div>
           </div>
           ${calHtml}
@@ -230,8 +228,8 @@
                   <div class="small muted mono">${esc(p.sku)}${p.barcode ? ' · ' + esc(p.barcode) : ''}</div>
                 </div>
               </div>
-              <div class="grid g2" style="gap:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)">
-                <div><div class="small muted">Precio (IVA ${p.tax}%)</div><div style="font-size:17px;font-weight:800;color:#fff">${S.money(p.price)}</div></div>
+              <div class="grid g2" style="gap:8px;padding-top:6px;border-top:1px solid var(--border)">
+                <div><div class="small muted">Precio (IVA ${p.tax}%)</div><div style="font-size:20px;font-weight:800;font-stretch:78%">${S.money(p.price)}</div></div>
                 <div><div class="small muted">Existencia</div><div style="font-size:15px;font-weight:700">${S.qty(p, q)}</div></div>
                 <div><div class="small muted">Costo prom.</div><div class="small">${S.money(p.avgCost)} · Mg ${S.pct(margin(p))}</div></div>
                 <div><div class="small muted">Vencimiento / Lote</div><div class="small">${lot ? `Lote ${esc(lot.code)} (${S.fdate(lot.exp)})` : (p.tracksLots ? 'Control FEFO' : 'No aplica')}</div></div>

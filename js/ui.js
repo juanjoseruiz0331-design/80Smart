@@ -266,12 +266,18 @@
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(' vs '))}">
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--grid')}"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="${css('--muted')}">${shortMoney(t)}</text>`).join('')}
       ${labels.map((lb, i) => (i % every === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= every * 0.6) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${css('--muted')}">${esc(lb)}</text>` : '').join('')}
-      ${series.map((s) => `<path d="${path(s.values)}" fill="none" stroke="${css(s.color || '--primary')}" stroke-width="2" ${s.dashed ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
+      ${series.map((s, k) => `<path d="${path(s.values)}" fill="none" stroke="${css(s.color || '--primary')}" stroke-width="${s.dashed ? 1.5 : 2.5}" ${s.dashed ? 'stroke-dasharray="5 4" class="fade"' : `class="draw${k ? ' d2' : ''}"`} stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
       <line class="xh" y1="${T}" y2="${H - B}" stroke="${css('--border-strong')}" visibility="hidden"/>
       ${series.map((s, k) => `<circle class="pt${k}" r="4" fill="${css(s.color || '--primary')}" stroke="${css('--surface')}" stroke-width="2" visibility="hidden"/>`).join('')}
       <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" class="hit"/>
     </svg><div class="tip hidden"></div>`;
     const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+    el.querySelectorAll('path.draw').forEach((pth) => {
+      if (S._quiet) return pth.classList.remove('draw');
+      const len = Math.ceil(pth.getTotalLength ? pth.getTotalLength() : 2000);
+      pth.style.strokeDasharray = len;
+      pth.style.setProperty('--len', len);
+    });
     const move = (ev) => {
       const r = svg.getBoundingClientRect();
       const px = ((ev.clientX - r.left) / r.width) * W;
@@ -300,6 +306,38 @@
       series.forEach((s, k) => el.querySelector('.pt' + k).setAttribute('visibility', 'hidden'));
     });
   };
+  /** Cuenta desde 0 hasta la cifra mostrada en los elementos [data-count] (formato colombiano: 1.234.567,89). */
+  S.countUp = (root, ms = 700) => {
+    if (S._quiet || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    root.querySelectorAll('[data-count]').forEach((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode()) && !/\d/.test(node.nodeValue));
+      if (!node) return;
+      const text = node.nodeValue;
+      const m = text.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/);
+      if (!m) return;
+      const raw = m[0];
+      const dec = raw.includes(',') ? raw.split(',')[1].length : 0;
+      const target = parseFloat(raw.replace(/\./g, '').replace(',', '.'));
+      if (!target) return;
+      const fmt = (v) => {
+        const [i, d] = v.toFixed(dec).split('.');
+        return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? ',' + d : '');
+      };
+      const pre = text.slice(0, m.index), post = text.slice(m.index + raw.length);
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / ms);
+        const e = 1 - Math.pow(1 - k, 3);
+        node.nodeValue = pre + (k < 1 ? fmt(target * e) : raw) + post;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      node.nodeValue = pre + fmt(0) + post;
+      requestAnimationFrame(step);
+    });
+  };
+
   /** Barras horizontales: items [{label, value, sub}] */
   S.barList = (el, items, { fmt = S.money, max, coral = false } = {}) => {
     const m = max || Math.max(1, ...items.map((i) => Math.abs(i.value)));
@@ -310,19 +348,19 @@
   };
 
   /** Indicador circular de progreso (SVG) */
-  S.gaugeHtml = (pct0to100, label, sublabel = '', { size = 116, stroke = 10, color = '#ffffff', track = 'rgba(255,255,255,0.22)' } = {}) => {
+  S.gaugeHtml = (pct0to100, label, sublabel = '', { size = 120, stroke = 9, color = 'var(--primary)', track = 'var(--surface-3)' } = {}) => {
     const p = Math.max(0, Math.min(100, Number(pct0to100) || 0));
     const r = (size - stroke) / 2;
     const c = 2 * Math.PI * r;
     const off = c * (1 - p / 100);
     return `<div style="position:relative;width:${size}px;height:${size}px;display:inline-grid;place-items:center;flex:none">
-      <svg width="${size}" height="${size}" style="transform:rotate(-90deg);filter:drop-shadow(0 0 10px rgba(255,255,255,0.22))">
+      <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/>
-        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" class="gauge-arc" style="--c:${c.toFixed(1)}"/>
       </svg>
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
-        <b class="tnum" style="font-size:${size >= 100 ? '20px' : '15px'};line-height:1.1">${esc(label)}</b>
-        ${sublabel ? `<span style="font-size:10px;opacity:0.82;margin-top:2px">${esc(sublabel)}</span>` : ''}
+        <b class="tnum" style="font-size:${size >= 100 ? '26px' : '16px'};font-weight:800;font-stretch:78%;line-height:1">${esc(label)}</b>
+        ${sublabel ? `<span style="font-size:11.5px;color:var(--muted);margin-top:3px">${esc(sublabel)}</span>` : ''}
       </div>
     </div>`;
   };
@@ -332,7 +370,7 @@
     const now = new Date();
     const dayNum = String(now.getDate()).padStart(2, '0');
     const weekday = now.toLocaleDateString('es-CO', { weekday: 'long' });
-    const monthYear = now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+    const monthYear = now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
     const dow = (now.getDay() + 6) % 7;
     const labels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
     const weekHtml = labels.map((l, idx) => {
@@ -340,25 +378,20 @@
       d.setDate(now.getDate() - dow + idx);
       return `<div class="exec-week-day ${idx === dow ? 'today' : ''}"><span>${l}</span><b class="tnum">${d.getDate()}</b></div>`;
     }).join('');
-    const dots = { coral: '#10b981', ok: '#34d399', warn: '#fbbf24', danger: '#f87171' };
-    return `<div class="card stack" style="justify-content:space-between">
+    const dots = { coral: 'var(--cenefa)', ok: 'var(--primary)', warn: 'var(--warn)', danger: 'var(--rojo)' };
+    return `<div class="card stack" style="gap:0">
+      <div class="row" style="gap:12px">
+        <b class="tnum" style="font-size:44px;font-weight:800;font-stretch:78%;line-height:.9">${dayNum}</b>
+        <div><b style="text-transform:capitalize;font-size:15px">${esc(weekday)}</b><div class="small muted">${esc(monthYear)}</div></div>
+      </div>
+      <div class="exec-week-strip">${weekHtml}</div>
       <div>
-        <div class="row between">
-          <div class="row" style="gap:12px">
-            <b class="tnum" style="font-size:30px;line-height:1">${dayNum}</b>
-            <div><b style="text-transform:capitalize">${esc(weekday)}</b><div class="small muted" style="text-transform:capitalize">${esc(monthYear)}</div></div>
+        ${items.map((it) => `<div class="cal-item">
+          <div class="row" style="gap:10px;min-width:0"><i style="background:${dots[it.tone] || dots.ok}"></i>
+            <div style="min-width:0"><b style="display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</b><span class="small muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.detail)}</span></div>
           </div>
-          <span class="badge">${S.icon('calendar')}Agenda operativa</span>
-        </div>
-        <div class="exec-week-strip">${weekHtml}</div>
-        <div class="stack" style="gap:8px">
-          ${items.map((it) => `<div class="row between" style="padding:8px 10px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2)">
-            <div class="row" style="gap:9px;min-width:0"><i style="width:8px;height:8px;border-radius:50%;background:${dots[it.tone] || dots.ok};box-shadow:0 0 8px ${dots[it.tone] || dots.ok};flex:none"></i>
-              <div style="min-width:0"><b class="small" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</b><span class="small muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.detail)}</span></div>
-            </div>
-            <span class="badge">${esc(it.tag || '')}</span>
-          </div>`).join('')}
-        </div>
+          <span class="badge">${esc(it.tag || '')}</span>
+        </div>`).join('')}
       </div>
     </div>`;
   };
@@ -366,7 +399,7 @@
   /** Gráfico de anillo (distribución por métodos de pago) */
   S.donutHtml = (items, centerLabel, centerValue) => {
     const total = Math.max(1, items.reduce((a, b) => a + b.value, 0));
-    const colors = ['#10b981', '#34d399', '#38bdf8', '#fbbf24', '#a78bfa'];
+    const colors = ['#23803a', '#ffd21f', '#d92b23', '#3b74b8', '#9aa59d'];
     const size = 186, stroke = 20, r = (size - stroke) / 2, c = 2 * Math.PI * r;
     let acc = 0;
     const arcs = items.map((it, i) => {
@@ -379,7 +412,7 @@
     return `<div class="stack" style="align-items:center;gap:14px">
       <div style="position:relative;width:${size}px;height:${size}px;display:grid;place-items:center">
         <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
-          <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="${stroke}"/>
+          <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--surface-3)" stroke-width="${stroke}"/>
           ${arcs}
         </svg>
         <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">

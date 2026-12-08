@@ -107,7 +107,7 @@
       const min = Math.max(6, Math.round(max * 0.22));
       d.products.push({
         id: S.uid(), name, sku: 'P' + String(1001 + i), barcode: '770' + String(1000000000 + i * 7919).slice(0, 10),
-        categoryId: d.categories[ci].id, brand, unit, cost, lastCost: cost, price, tax, tracksLots: lots, minStock: min, maxStock: max,
+        categoryId: d.categories[ci].id, brand, unit, cost, avgCost: cost, lastCost: cost, price, tax, tracksLots: lots, minStock: min, maxStock: max,
         supplierId: supFor(ci).id, active: true, _life: life, _pop: pop, createdAt: new Date().toISOString(),
       });
     });
